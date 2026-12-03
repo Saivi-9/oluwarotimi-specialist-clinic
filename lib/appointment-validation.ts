@@ -46,14 +46,14 @@ export function validateAppointment(input: unknown): { ok: true; details: Appoin
   }
   if (parenDepth !== 0) balancedParens = false;
   const hasRepeatedSeparators = /--|\.\./.test(details.phone);
-  const hasBoundarySeparators = /^[.-]|[.-]$/.test(details.phone);
+  const hasBoundarySeparators = /^[.-]|^\+[.-]|[.-]$/.test(details.phone);
   const hasDigitlessParens = /\([^)\d]*\)/.test(details.phone);
   if (!/^[+\d() .-]+$/.test(details.phone) || !validPlusPlacement || !balancedParens || hasRepeatedSeparators || hasBoundarySeparators || hasDigitlessParens || digits.length < 7 || digits.length > 15 || details.phone.length > 30) return { ok: false, error: 'Enter a valid contact number with 7–15 digits.' };
   const [emailLocal = '', emailDomain = ''] = details.email.split('@');
   const domainLabels = emailDomain ? emailDomain.split('.') : [];
   const tldLabel = domainLabels[domainLabels.length - 1] ?? '';
   const hasInvalidDomainLabel = details.email
-    ? domainLabels.some((label) => !label || label.startsWith('-') || label.endsWith('-')) || tldLabel.length < 2
+    ? domainLabels.some((label) => !label || label.length > 63 || label.startsWith('-') || label.endsWith('-')) || tldLabel.length < 2 || !/[a-z]/i.test(tldLabel)
     : false;
   if (details.email && (details.email.length > 254 || emailLocal.length > 64 || details.email.includes('..') || details.email.endsWith('.') || emailLocal.endsWith('.') || hasInvalidDomainLabel || SINGLE_LINE_CONTROL_CHARS.test(details.email) || !/^[^\s@.][^\s@]*@[^\s@.][^\s@]*\.[^\s@.]+$/.test(details.email))) return { ok: false, error: 'Check your email address, or leave it blank.' };
   if (details.reason.length < 3 || details.reason.length > 500 || MULTILINE_DISALLOWED_CONTROL_CHARS.test(details.reason)) return { ok: false, error: 'Add a brief reason for your visit (3–500 characters).' };
