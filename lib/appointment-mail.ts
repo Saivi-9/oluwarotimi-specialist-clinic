@@ -54,7 +54,7 @@ export async function handleAppointment(request: Request, config: MailConfig, de
   if (!emailIsAvailable(config)) return json({ sent: false, error: 'Email is not available. Please call or use WhatsApp.' }, 503);
   const origin = request.headers.get('Origin');
   if (!origin || origin !== new URL(request.url).origin) return json({ sent: false }, 403);
-  if (request.headers.get('Content-Type')?.split(';')[0].trim() !== 'application/json') return json({ sent: false }, 415);
+  if (request.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase() !== 'application/json') return json({ sent: false }, 415);
   if (Number(request.headers.get('Content-Length')) > maxBodyBytes) return json({ sent: false }, 413);
   const idempotencyKey = request.headers.get('Idempotency-Key');
   if (!idempotencyKey || !/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(idempotencyKey)) return json({ sent: false, error: 'Refresh the page and try again.' }, 400);
