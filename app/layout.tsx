@@ -13,6 +13,13 @@ const siteUrl = process.env.NEXT_PUBLIC_SITE_URL?.trim();
     ...(metadataBase ? { metadataBase } : {}),
   title: 'Oluwarotimi Specialist Clinic | Heart & Diagnostic Care in Akure',
   description: 'Thoughtful cardiology consultations, diagnostic testing and clear appointment guidance from Oluwarotimi Specialist Clinic in Akure, Ondo State.',
+  icons: {
+    icon: [
+      { url: '/favicon.ico', sizes: 'any' },
+      { url: '/icon.png', type: 'image/png', sizes: '192x192' },
+    ],
+    apple: [{ url: '/apple-icon.png', type: 'image/png', sizes: '180x180' }],
+  },
   openGraph: {
     title: 'Oluwarotimi Specialist Clinic',
     description: 'Heart-focused care and diagnostic support in Akure, Ondo State.',
