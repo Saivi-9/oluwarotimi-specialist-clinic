@@ -4,11 +4,14 @@ import { useEffect, useId, useRef, useState } from 'react';
 import AppointmentForm from '@/components/appointment-form';
 import { clinic } from '@/lib/clinic';
 import { installClinicMotion } from '@/lib/clinic-motion';
+import { installClinicCopyButtons, installClinicScrollspy } from '@/lib/clinic-navigation';
 import {
   Activity,
   ArrowRight,
+  Check,
   ChevronDown,
   Clock3,
+  Copy,
   Cross,
   HeartPulse,
   Mail,
@@ -188,7 +191,16 @@ export default function App() {
   const siteRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (siteRef.current) return installClinicMotion(siteRef.current);
+    const root = siteRef.current;
+    if (!root) return;
+    const cleanups = [
+      installClinicMotion(root),
+      installClinicScrollspy(root),
+      installClinicCopyButtons(root),
+    ];
+    return () => {
+      cleanups.forEach((cleanup) => cleanup());
+    };
   }, []);
 
   useEffect(() => {
@@ -282,7 +294,7 @@ export default function App() {
           </div>
         </section>
 
-        <section id="care" className="section" aria-labelledby="care-heading">
+        <section id="care" className="section" aria-labelledby="care-heading" tabIndex={-1}>
           <div className="container-clinic">
             <div className="care-overview">
               <div className="care-overview__copy" data-motion-reveal>
@@ -300,7 +312,11 @@ export default function App() {
               {services.map((service, index) => {
                 const Icon = service.icon;
                 return <article className="service-card" key={service.id} data-motion-reveal data-motion-order={index % 3} data-testid={'card-service-' + service.id}>
-                  <Icon aria-hidden="true" /><h3>{service.title}</h3><p>{service.description}</p>
+                  <div className="service-card__top">
+                    <Icon aria-hidden="true" />
+                    <span className="service-card__number" aria-hidden="true">{service.number}</span>
+                  </div>
+                  <h3>{service.title}</h3><p>{service.description}</p>
                 </article>;
               })}
             </div>
@@ -308,7 +324,7 @@ export default function App() {
           </div>
         </section>
 
-        <section id="consultant" className="section section--sage" aria-labelledby="consultant-heading">
+        <section id="consultant" className="section section--sage" aria-labelledby="consultant-heading" tabIndex={-1}>
           <div className="container-clinic consultant-layout">
             <div>
               <p className="eyebrow">Your consultant</p>
@@ -330,7 +346,7 @@ export default function App() {
           </div>
         </section>
 
-        <section id="approach" className="section" aria-labelledby="approach-heading">
+        <section id="approach" className="section" aria-labelledby="approach-heading" tabIndex={-1}>
           <div className="container-clinic approach-layout">
             <div>
               <p className="eyebrow">Your first visit</p><h2 id="approach-heading">Know what to expect.</h2>
@@ -351,7 +367,7 @@ export default function App() {
           </div>
         </section>
 
-        <section id="learn" className="section section--sage" aria-labelledby="learn-heading">
+        <section id="learn" className="section section--sage" aria-labelledby="learn-heading" tabIndex={-1}>
           <div className="container-clinic">
             <div className="section-intro"><div><p className="eyebrow">Heart health</p><h2 id="learn-heading">Small steps for everyday wellbeing.</h2></div><p>General tips to discuss with your clinician, including blood pressure, diabetes, heart health and routine checks.</p></div>
             <div className="health-layout">
@@ -385,7 +401,7 @@ export default function App() {
           </div>
         </section>
 
-        <section id="faqs" className="section" aria-labelledby="faq-heading">
+        <section id="faqs" className="section" aria-labelledby="faq-heading" tabIndex={-1}>
           <div className="container-clinic faq-layout">
             <div><p className="eyebrow">Before you come</p><h2 id="faq-heading">Your questions, answered.</h2><a href={clinic.telephone} className="text-link">Ask the clinic <Phone aria-hidden="true" /></a></div>
             <div className="faq-list">
@@ -396,7 +412,7 @@ export default function App() {
           </div>
         </section>
 
-        <section id="find-us" className="section section--sage" aria-labelledby="find-us-heading">
+        <section id="find-us" className="section section--sage" aria-labelledby="find-us-heading" tabIndex={-1}>
           <div className="container-clinic">
             <div className="section-intro"><div><p className="eyebrow">Plan your visit</p><h2 id="find-us-heading">Find us in Akure.</h2></div><p>Call ahead to confirm your visit time and any preparation needed for your test.</p></div>
             <div className="location-layout">
@@ -404,8 +420,23 @@ export default function App() {
                 <div className="location-card" data-motion-reveal data-testid="card-clinic-address">
                   <span className="location-card__icon"><MapPin aria-hidden="true" /></span>
                   <h3>Clinic address</h3>
-                  <address>{clinic.address}.</address>
-                  <a href={clinic.maps} target="_blank" rel="noreferrer" className="text-link" data-testid="link-request-maps">Get directions <ArrowRight aria-hidden="true" /></a>
+                  <address id="clinic-address-text">{clinic.address}.</address>
+                  <div className="location-card__actions">
+                    <a href={clinic.maps} target="_blank" rel="noreferrer" className="text-link" data-testid="link-request-maps">Get directions <ArrowRight aria-hidden="true" /></a>
+                    <span className="copy-wrap">
+                      <button
+                        type="button"
+                        className="copy-button"
+                        {...({ command: '--copy', commandfor: 'clinic-address-text' } as Record<string, string>)}
+                        data-testid="button-copy-address"
+                      >
+                        <Copy className="copy-button__icon copy-button__icon--copy" aria-hidden="true" />
+                        <Check className="copy-button__icon copy-button__icon--check" aria-hidden="true" />
+                        <span>Copy address</span>
+                      </button>
+                      <span className="copy-tip" role="status"></span>
+                    </span>
+                  </div>
                 </div>
                 <div className="location-card" data-motion-reveal data-motion-order="1" data-testid="card-clinic-hours">
                   <span className="location-card__icon"><Clock3 aria-hidden="true" /></span>
@@ -425,7 +456,7 @@ export default function App() {
           </div>
         </section>
 
-        <section id="request" className="section request-section" aria-labelledby="request-heading">
+        <section id="request" className="section request-section" aria-labelledby="request-heading" tabIndex={-1}>
           <div className="container-clinic request-layout">
             <div><p className="eyebrow">Appointments</p><h2 id="request-heading">Let’s arrange your visit.</h2><p>Share your name, contact number, reason for visiting and a preferred time. The team will confirm the arrangement with you.</p><p><strong>No account or login needed.</strong> Sending a request does not confirm an appointment.</p>
               <div className="contact-stack">
