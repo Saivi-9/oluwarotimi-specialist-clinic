@@ -1,16 +1,17 @@
 import type { Metadata } from 'next';
 import './globals.css';
+import { buildClinicStructuredData, serializeJsonLd } from '@/lib/clinic-schema';
 
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL?.trim();
-    let metadataBase: URL | undefined;
-    try {
-    metadataBase = siteUrl ? new URL(siteUrl) : undefined;
-    } catch {
-    metadataBase = undefined;
-    }
+let metadataBase: URL | undefined;
+try {
+  metadataBase = siteUrl ? new URL(siteUrl) : undefined;
+} catch {
+  metadataBase = undefined;
+}
 
-    export const metadata: Metadata = {
-    ...(metadataBase ? { metadataBase } : {}),
+export const metadata: Metadata = {
+  ...(metadataBase ? { metadataBase } : {}),
   title: 'Oluwarotimi Specialist Clinic | Heart & Diagnostic Care in Akure',
   description: 'Thoughtful cardiology consultations, diagnostic testing and clear appointment guidance from Oluwarotimi Specialist Clinic in Akure, Ondo State.',
   icons: {
@@ -39,9 +40,13 @@ export default function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const clinicJsonLd = serializeJsonLd(buildClinicStructuredData(siteUrl));
   return (
     <html lang="en">
-      <body>{children}</body>
+      <body>
+        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: clinicJsonLd }} />
+        {children}
+      </body>
     </html>
   );
 }

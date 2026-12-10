@@ -10,4 +10,8 @@ export const clinic = {
   hours: 'Monday–Saturday, from 8:00 AM',
   maps: 'https://www.google.com/maps/search/?api=1&query=7.2360036%2C5.2581759',
   mapEmbed: 'https://maps.google.com/maps?q=7.2360036,5.2581759&z=16&output=embed',
+  coordinates: {
+    latitude: 7.2360036,
+    longitude: 5.2581759,
+  },
 } as const;
