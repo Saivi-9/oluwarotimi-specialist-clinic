@@ -60,3 +60,23 @@ export function validateAppointment(input: unknown): { ok: true; details: Appoin
   if (details.preferredTime.length < 3 || details.preferredTime.length > 120 || SINGLE_LINE_CONTROL_CHARS.test(details.preferredTime)) return { ok: false, error: 'Add your preferred day and time (3–120 characters).' };
   return { ok: true, details };
 }
+
+export function formatAppointmentWhatsAppMessage(details: AppointmentDetails): string {
+  return [
+    'Hello Oluwarotimi Specialist Clinic, I would like to request a routine visit (not yet confirmed):',
+    `Name: ${details.name}`,
+    `Phone: ${details.phone}`,
+    ...(details.email ? [`Email: ${details.email}`] : []),
+    `Preferred day/time: ${details.preferredTime}`,
+    `Reason: ${details.reason}`,
+  ].join('\n');
+}
+
+export function buildAppointmentWhatsAppUrl(
+  details: AppointmentDetails,
+  baseUrl = 'https://wa.me/2348034106928',
+): string {
+  const url = new URL(baseUrl);
+  url.searchParams.set('text', formatAppointmentWhatsAppMessage(details));
+  return url.toString();
+}

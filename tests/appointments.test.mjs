@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createAttemptLimiter, emailIsAvailable, handleAppointment } from '../lib/appointment-mail.ts';
-import { validateAppointment } from '../lib/appointment-validation.ts';
+import { buildAppointmentWhatsAppUrl, formatAppointmentWhatsAppMessage, validateAppointment } from '../lib/appointment-validation.ts';
 
 const details = { name: 'Preview Test', phone: '+234 800 000 0000', email: 'preview@example.com', reason: 'Routine review', preferredTime: 'Next Monday at 10 AM', company: '' };
 const config = { enabled: 'true', apiKey: 'test-key-not-a-real-credential', from: 'Clinic <requests@example.com>' };
@@ -102,4 +102,19 @@ test('rate limit blocks excess attempts and expires after fifteen minutes', asyn
   assert.equal(allow('test-client'), true);
   const blocked = await handleAppointment(request(), config, { ...noSend, allowAttempt: () => false });
   assert.equal(blocked.status, 429);
+});
+
+test('formats routine WhatsApp appointment summary and builds encoded wa.me URL', () => {
+  const withEmail = formatAppointmentWhatsAppMessage(details);
+  assert.match(withEmail, /not yet confirmed/);
+  assert.match(withEmail, /Name: Preview Test/);
+  assert.match(withEmail, /Email: preview@example\.com/);
+
+  const withoutEmail = formatAppointmentWhatsAppMessage({ ...details, email: '' });
+  assert.doesNotMatch(withoutEmail, /Email:/);
+
+  const waUrl = new URL(buildAppointmentWhatsAppUrl(details));
+  assert.equal(waUrl.origin, 'https://wa.me');
+  assert.equal(waUrl.pathname, '/2348034106928');
+  assert.equal(waUrl.searchParams.get('text'), withEmail);
 });
