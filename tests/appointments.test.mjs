@@ -1,7 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createAttemptLimiter, emailIsAvailable, handleAppointment } from '../lib/appointment-mail.ts';
-import { buildAppointmentWhatsAppUrl, formatAppointmentWhatsAppMessage, validateAppointment } from '../lib/appointment-validation.ts';
+import {
+  buildAppointmentWhatsAppUrl,
+  formatAppointmentEmailBody,
+  formatAppointmentWhatsAppMessage,
+  maskPhoneForDisplay,
+  validateAppointment,
+} from '../lib/appointment-validation.ts';
 
 const details = { name: 'Preview Test', phone: '+234 800 000 0000', email: 'preview@example.com', reason: 'Routine review', preferredTime: 'Next Monday at 10 AM', company: '' };
 const config = { enabled: 'true', apiKey: 'test-key-not-a-real-credential', from: 'Clinic <requests@example.com>' };
@@ -117,4 +123,15 @@ test('formats routine WhatsApp appointment summary and builds encoded wa.me URL'
   assert.equal(waUrl.origin, 'https://wa.me');
   assert.equal(waUrl.pathname, '/2348034106928');
   assert.equal(waUrl.searchParams.get('text'), withEmail);
+});
+
+test('formats routine email body and masks phone numbers for confirmation display', () => {
+  const body = formatAppointmentEmailBody({ ...details, email: '' });
+  assert.match(body, /not a confirmed appointment/);
+  assert.match(body, /Email: Not provided/);
+  assert.match(body, /Preferred day\/time \(Akure, WAT\): Next Monday at 10 AM/);
+
+  assert.equal(maskPhoneForDisplay('+234 803 410 6928'), '+234 •••• 6928');
+  assert.equal(maskPhoneForDisplay('0803 410 6928'), '080 •••• 6928');
+  assert.equal(maskPhoneForDisplay('12345'), '***');
 });
