@@ -80,3 +80,26 @@ export function buildAppointmentWhatsAppUrl(
   url.searchParams.set('text', formatAppointmentWhatsAppMessage(details));
   return url.toString();
 }
+
+export function formatAppointmentEmailBody(details: AppointmentDetails): string {
+  return [
+    'Routine website visit request — not a confirmed appointment.',
+    'Please contact the visitor to confirm a suitable time.',
+    '',
+    `Name: ${details.name}`,
+    `Phone: ${details.phone}`,
+    `Email: ${details.email || 'Not provided'}`,
+    `Preferred day/time (Akure, WAT): ${details.preferredTime}`,
+    '',
+    'Reason for visiting (provided by visitor):',
+    details.reason,
+  ].join('\n');
+}
+
+export function maskPhoneForDisplay(phone: string): string {
+  const digits = phone.replace(/\D/g, '');
+  if (digits.length < 6) return '***';
+  const prefix = phone.trim().startsWith('+') ? `+${digits.slice(0, 3)}` : digits.slice(0, 3);
+  const suffix = digits.slice(-4);
+  return `${prefix} •••• ${suffix}`;
+}
