@@ -5,7 +5,9 @@ import {
   buildAppointmentWhatsAppUrl,
   formatAppointmentEmailBody,
   formatAppointmentWhatsAppMessage,
+  hasOptionalEmail,
   maskPhoneForDisplay,
+  summarizeVisitReason,
   validateAppointment,
 } from '../lib/appointment-validation.ts';
 
@@ -134,4 +136,13 @@ test('formats routine email body and masks phone numbers for confirmation displa
   assert.equal(maskPhoneForDisplay('+234 803 410 6928'), '+234 •••• 6928');
   assert.equal(maskPhoneForDisplay('0803 410 6928'), '080 •••• 6928');
   assert.equal(maskPhoneForDisplay('12345'), '***');
+});
+
+test('checks optional email presence and summarizes multiline visit reasons cleanly', () => {
+  assert.equal(hasOptionalEmail(details), true);
+  assert.equal(hasOptionalEmail({ ...details, email: '' }), false);
+  assert.equal(summarizeVisitReason('Follow-up\n  ECG   review', 80), 'Follow-up ECG review');
+  const truncated = summarizeVisitReason('A'.repeat(100), 20);
+  assert.equal(truncated.length, 20);
+  assert.ok(truncated.endsWith('…'));
 });
