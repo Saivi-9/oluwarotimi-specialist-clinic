@@ -103,3 +103,14 @@ export function maskPhoneForDisplay(phone: string): string {
   const suffix = digits.slice(-4);
   return `${prefix} •••• ${suffix}`;
 }
+
+export function hasOptionalEmail(details: AppointmentDetails): boolean {
+  return details.email.trim().length > 0;
+}
+
+export function summarizeVisitReason(reason: string, maxLength = 80): string {
+  const singleLine = reason.replace(/\s+/g, ' ').trim();
+  const limit = Math.max(10, Math.floor(maxLength));
+  if (singleLine.length <= limit) return singleLine;
+  return `${singleLine.slice(0, limit - 1).trimEnd()}…`;
+}
