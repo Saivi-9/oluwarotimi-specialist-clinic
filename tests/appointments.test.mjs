@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createAttemptLimiter, emailIsAvailable, handleAppointment } from '../lib/appointment-mail.ts';
 import {
+  buildAppointmentConfirmationSummary,
+  buildAppointmentMailtoUrl,
   buildAppointmentWhatsAppUrl,
   formatAppointmentEmailBody,
   formatAppointmentWhatsAppMessage,
@@ -145,4 +147,27 @@ test('checks optional email presence and summarizes multiline visit reasons clea
   const truncated = summarizeVisitReason('A'.repeat(100), 20);
   assert.equal(truncated.length, 20);
   assert.ok(truncated.endsWith('…'));
+});
+
+test('builds redacted confirmation summary and mailto fallback URL', () => {
+  const summary = buildAppointmentConfirmationSummary({
+    ...details,
+    phone: '+234 803 410 6928',
+    email: '',
+    reason: 'Follow-up\n  blood pressure   review after medication change',
+  }, 30);
+  assert.deepEqual(summary, {
+    visitorName: 'Preview Test',
+    maskedPhone: '+234 •••• 6928',
+    hasEmail: false,
+    preferredTime: 'Next Monday at 10 AM',
+    reasonSummary: 'Follow-up blood pressure revi…',
+  });
+
+  const mailtoUrl = new URL(buildAppointmentMailtoUrl(details));
+  assert.equal(mailtoUrl.protocol, 'mailto:');
+  assert.equal(mailtoUrl.pathname, 'folorunsooluwarotimi@gmail.com');
+  assert.equal(mailtoUrl.searchParams.get('subject'), 'Routine clinic visit request');
+  assert.equal(mailtoUrl.searchParams.get('body'), formatAppointmentEmailBody(details));
+  assert.doesNotMatch(mailtoUrl.search, /\+/);
 });
