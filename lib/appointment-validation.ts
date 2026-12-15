@@ -1,9 +1,19 @@
+import { clinic } from './clinic.ts';
+
 export type AppointmentDetails = {
   name: string;
   phone: string;
   email: string;
   reason: string;
   preferredTime: string;
+};
+
+export type AppointmentConfirmationSummary = {
+  visitorName: string;
+  maskedPhone: string;
+  hasEmail: boolean;
+  preferredTime: string;
+  reasonSummary: string;
 };
 
 const SINGLE_LINE_CONTROL_CHARS = /[\x00-\x1F\x7F]/;
@@ -113,4 +123,31 @@ export function summarizeVisitReason(reason: string, maxLength = 80): string {
   const limit = Math.max(10, Math.floor(maxLength));
   if (singleLine.length <= limit) return singleLine;
   return `${singleLine.slice(0, limit - 1).trimEnd()}…`;
+}
+
+/** Build a redacted confirmation summary safe for status banners and UI acknowledgments. */
+export function buildAppointmentConfirmationSummary(
+  details: AppointmentDetails,
+  maxReasonLength = 80,
+): AppointmentConfirmationSummary {
+  return {
+    visitorName: details.name,
+    maskedPhone: maskPhoneForDisplay(details.phone),
+    hasEmail: hasOptionalEmail(details),
+    preferredTime: details.preferredTime,
+    reasonSummary: summarizeVisitReason(details.reason, maxReasonLength),
+  };
+}
+
+/** Build a pre-filled mailto: URL using the same canonical plain-text body as server delivery. */
+export function buildAppointmentMailtoUrl(
+  details: AppointmentDetails,
+  recipient = clinic.email,
+  subject = 'Routine clinic visit request',
+): string {
+  const params = new URLSearchParams({
+    subject,
+    body: formatAppointmentEmailBody(details),
+  });
+  return `mailto:${recipient}?${params.toString().replace(/\+/g, '%20')}`;
 }

@@ -1,8 +1,9 @@
-import { validateAppointment } from './appointment-validation.ts';
+import { formatAppointmentEmailBody, validateAppointment } from './appointment-validation.ts';
+import { clinic } from './clinic.ts';
 
 export type MailConfig = { enabled?: string; apiKey?: string; from?: string };
 type MailDependencies = { fetch: typeof fetch; allowAttempt: (client: string) => boolean };
-const recipient = 'folorunsooluwarotimi@gmail.com';
+const recipient = clinic.email;
 const maxBodyBytes = 8192;
 
 export function emailIsAvailable(config: MailConfig): boolean {
@@ -67,18 +68,7 @@ export async function handleAppointment(request: Request, config: MailConfig, de
   const validation = validateAppointment(input);
   if (!validation.ok) return json({ sent: false, error: validation.error }, 400);
   const details = validation.details;
-  const text = [
-    'Routine website visit request — not a confirmed appointment.',
-    'Please contact the visitor to confirm a suitable time.',
-    '',
-    `Name: ${details.name}`,
-    `Phone: ${details.phone}`,
-    `Email: ${details.email || 'Not provided'}`,
-    `Preferred day/time (Akure, WAT): ${details.preferredTime}`,
-    '',
-    'Reason for visiting (provided by visitor):',
-    details.reason,
-  ].join('\n');
+  const text = formatAppointmentEmailBody(details);
   try {
     const response = await dependencies.fetch('https://api.resend.com/emails', {
       method: 'POST',
