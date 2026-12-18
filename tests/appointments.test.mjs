@@ -3,10 +3,12 @@ import assert from 'node:assert/strict';
 import { createAttemptLimiter, emailIsAvailable, handleAppointment } from '../lib/appointment-mail.ts';
 import {
   buildAppointmentConfirmationSummary,
+  buildAppointmentContactLinks,
   buildAppointmentMailtoUrl,
   buildAppointmentWhatsAppUrl,
   formatAppointmentEmailBody,
   formatAppointmentWhatsAppMessage,
+  formatPhoneForTelHref,
   hasOptionalEmail,
   maskPhoneForDisplay,
   summarizeVisitReason,
@@ -170,4 +172,25 @@ test('builds redacted confirmation summary and mailto fallback URL', () => {
   assert.equal(mailtoUrl.searchParams.get('subject'), 'Routine clinic visit request');
   assert.equal(mailtoUrl.searchParams.get('body'), formatAppointmentEmailBody(details));
   assert.doesNotMatch(mailtoUrl.search, /\+/);
+});
+
+test('formats dialable tel: URIs and bundles appointment contact links consistently', () => {
+  assert.equal(formatPhoneForTelHref('  +234 (803) 410-6928  '), 'tel:+2348034106928');
+  assert.equal(formatPhoneForTelHref('0803 410 6928'), 'tel:08034106928');
+  assert.equal(formatPhoneForTelHref('123456'), null);
+  assert.equal(formatPhoneForTelHref('1'.repeat(16)), null);
+
+  const links = buildAppointmentContactLinks(details);
+  assert.equal(links.clinicTelHref, 'tel:+2348034106928');
+  assert.equal(links.visitorTelHref, 'tel:+2348000000000');
+  assert.equal(links.whatsappUrl, buildAppointmentWhatsAppUrl(details));
+  assert.equal(links.mailtoUrl, buildAppointmentMailtoUrl(details));
+
+  const customLinks = buildAppointmentContactLinks(
+    { ...details, phone: 'invalid' },
+    { emailRecipient: 'desk@clinic.example', emailSubject: 'Custom subject', clinicTelephone: 'tel:+2348001112222' },
+  );
+  assert.equal(customLinks.clinicTelHref, 'tel:+2348001112222');
+  assert.equal(customLinks.visitorTelHref, null);
+  assert.match(customLinks.mailtoUrl, /^mailto:desk@clinic\.example\?subject=Custom%20subject/);
 });

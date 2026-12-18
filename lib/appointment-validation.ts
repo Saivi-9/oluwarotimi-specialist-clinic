@@ -16,6 +16,13 @@ export type AppointmentConfirmationSummary = {
   reasonSummary: string;
 };
 
+export type AppointmentContactLinks = {
+  whatsappUrl: string;
+  mailtoUrl: string;
+  clinicTelHref: string;
+  visitorTelHref: string | null;
+};
+
 const SINGLE_LINE_CONTROL_CHARS = /[\x00-\x1F\x7F]/;
 const MULTILINE_DISALLOWED_CONTROL_CHARS = /[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/;
 
@@ -142,7 +149,7 @@ export function buildAppointmentConfirmationSummary(
 /** Build a pre-filled mailto: URL using the same canonical plain-text body as server delivery. */
 export function buildAppointmentMailtoUrl(
   details: AppointmentDetails,
-  recipient = clinic.email,
+  recipient: string = clinic.email,
   subject = 'Routine clinic visit request',
 ): string {
   const params = new URLSearchParams({
@@ -150,4 +157,31 @@ export function buildAppointmentMailtoUrl(
     body: formatAppointmentEmailBody(details),
   });
   return `mailto:${recipient}?${params.toString().replace(/\+/g, '%20')}`;
+}
+
+/** Normalize a phone number into a dialable RFC 3966 tel: URI, or null if fewer than 7 digits. */
+export function formatPhoneForTelHref(phone: string): string | null {
+  const trimmed = phone.trim();
+  const digits = trimmed.replace(/\D/g, '');
+  if (digits.length < 7 || digits.length > 15) return null;
+  const prefix = trimmed.startsWith('+') ? '+' : '';
+  return `tel:${prefix}${digits}`;
+}
+
+/** Build consistent WhatsApp, mailto, and telephone fallback links for a validated visit request. */
+export function buildAppointmentContactLinks(
+  details: AppointmentDetails,
+  options?: {
+    whatsappBaseUrl?: string;
+    emailRecipient?: string;
+    emailSubject?: string;
+    clinicTelephone?: string;
+  },
+): AppointmentContactLinks {
+  return {
+    whatsappUrl: buildAppointmentWhatsAppUrl(details, options?.whatsappBaseUrl ?? clinic.whatsapp),
+    mailtoUrl: buildAppointmentMailtoUrl(details, options?.emailRecipient, options?.emailSubject),
+    clinicTelHref: options?.clinicTelephone ?? clinic.telephone,
+    visitorTelHref: formatPhoneForTelHref(details.phone),
+  };
 }
