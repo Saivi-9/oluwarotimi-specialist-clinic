@@ -4,6 +4,7 @@ import { createAttemptLimiter, emailIsAvailable, handleAppointment } from '../li
 import {
   buildAppointmentConfirmationSummary,
   buildAppointmentContactLinks,
+  buildAppointmentIntakeRecord,
   buildAppointmentMailtoUrl,
   buildAppointmentWhatsAppUrl,
   formatAppointmentEmailBody,
@@ -11,6 +12,7 @@ import {
   formatPhoneForTelHref,
   hasOptionalEmail,
   maskPhoneForDisplay,
+  normalizeNigerianPhoneToE164,
   summarizeVisitReason,
   validateAppointment,
 } from '../lib/appointment-validation.ts';
@@ -193,4 +195,25 @@ test('formats dialable tel: URIs and bundles appointment contact links consisten
   assert.equal(customLinks.clinicTelHref, 'tel:+2348001112222');
   assert.equal(customLinks.visitorTelHref, null);
   assert.match(customLinks.mailtoUrl, /^mailto:desk@clinic\.example\?subject=Custom%20subject/);
+});
+
+test('normalizes Nigerian local and international phone numbers to E.164 and builds full intake records', () => {
+  assert.equal(normalizeNigerianPhoneToE164('0803 410 6928'), '+2348034106928');
+  assert.equal(normalizeNigerianPhoneToE164('234-901-234-5678'), '+2349012345678');
+  assert.equal(normalizeNigerianPhoneToE164('  +44 20 7946 0958 '), '+442079460958');
+  assert.equal(normalizeNigerianPhoneToE164('123456'), null);
+  assert.equal(normalizeNigerianPhoneToE164('01 234 5678'), null);
+
+  const built = buildAppointmentIntakeRecord(
+    { ...details, phone: '0803 410 6928', email: '  Patient@Example.COM ' },
+    { maxReasonLength: 20 },
+  );
+  assert.equal(built.ok, true);
+  assert.equal(built.record.details.email, 'patient@example.com');
+  assert.equal(built.record.e164Phone, '+2348034106928');
+  assert.equal(built.record.summary.maskedPhone, '080 •••• 6928');
+  assert.equal(built.record.links.visitorTelHref, 'tel:08034106928');
+
+  const invalid = buildAppointmentIntakeRecord({ ...details, name: ' ' });
+  assert.equal(invalid.ok, false);
 });

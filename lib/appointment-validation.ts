@@ -23,6 +23,13 @@ export type AppointmentContactLinks = {
   visitorTelHref: string | null;
 };
 
+export type AppointmentIntakeRecord = {
+  details: AppointmentDetails;
+  summary: AppointmentConfirmationSummary;
+  links: AppointmentContactLinks;
+  e164Phone: string | null;
+};
+
 const SINGLE_LINE_CONTROL_CHARS = /[\x00-\x1F\x7F]/;
 const MULTILINE_DISALLOWED_CONTROL_CHARS = /[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/;
 
@@ -183,5 +190,46 @@ export function buildAppointmentContactLinks(
     mailtoUrl: buildAppointmentMailtoUrl(details, options?.emailRecipient, options?.emailSubject),
     clinicTelHref: options?.clinicTelephone ?? clinic.telephone,
     visitorTelHref: formatPhoneForTelHref(details.phone),
+  };
+}
+
+/** Normalize a Nigerian local number (0[789]XXXXXXXXX) or international number into E.164 format. */
+export function normalizeNigerianPhoneToE164(phone: string): string | null {
+  const trimmed = phone.trim();
+  const digits = trimmed.replace(/\D/g, '');
+  if (digits.length < 7 || digits.length > 15) return null;
+  if (trimmed.startsWith('+')) {
+    return `+${digits}`;
+  }
+  if (/^0[789]\d{9}$/.test(digits)) {
+    return `+234${digits.slice(1)}`;
+  }
+  if (/^234[789]\d{9}$/.test(digits)) {
+    return `+${digits}`;
+  }
+  return null;
+}
+
+/** Validate raw visit input and assemble a complete intake record with summary, links, and E.164 phone. */
+export function buildAppointmentIntakeRecord(
+  input: unknown,
+  options?: {
+    maxReasonLength?: number;
+    whatsappBaseUrl?: string;
+    emailRecipient?: string;
+    emailSubject?: string;
+    clinicTelephone?: string;
+  },
+): { ok: true; record: AppointmentIntakeRecord } | { ok: false; error: string } {
+  const validated = validateAppointment(input);
+  if (!validated.ok) return validated;
+  return {
+    ok: true,
+    record: {
+      details: validated.details,
+      summary: buildAppointmentConfirmationSummary(validated.details, options?.maxReasonLength),
+      links: buildAppointmentContactLinks(validated.details, options),
+      e164Phone: normalizeNigerianPhoneToE164(validated.details.phone),
+    },
   };
 }
