@@ -23,6 +23,8 @@ export type AppointmentContactLinks = {
   visitorTelHref: string | null;
 };
 
+export type PreferredTimePeriod = 'morning' | 'afternoon' | 'evening' | 'unspecified';
+
 export type AppointmentIntakeRecord = {
   details: AppointmentDetails;
   summary: AppointmentConfirmationSummary;
@@ -232,4 +234,48 @@ export function buildAppointmentIntakeRecord(
       e164Phone: normalizeNigerianPhoneToE164(validated.details.phone),
     },
   };
+}
+
+/** Classify a visitor's free-text preferred time into a clinic shift period for triage. */
+export function classifyPreferredTimePeriod(preferredTime: string): PreferredTimePeriod {
+  const normalized = preferredTime.trim().toLowerCase();
+  if (!normalized) return 'unspecified';
+
+  const meridiemMatch = normalized.match(/\b(1[0-2]|0?[1-9])(?::([0-5]\d))?\s*(am|pm)\b/);
+  if (meridiemMatch) {
+    let hour = Number(meridiemMatch[1]);
+    const meridiem = meridiemMatch[3];
+    if (meridiem === 'am' && hour === 12) hour = 0;
+    if (meridiem === 'pm' && hour !== 12) hour += 12;
+    if (hour < 12) return 'morning';
+    if (hour < 17) return 'afternoon';
+    return 'evening';
+  }
+
+  const twentyFourMatch = normalized.match(/\b([01]?\d|2[0-3]):([0-5]\d)\b/);
+  if (twentyFourMatch) {
+    const hour = Number(twentyFourMatch[1]);
+    if (hour < 12) return 'morning';
+    if (hour < 17) return 'afternoon';
+    return 'evening';
+  }
+
+  if (/\bmorning\b/.test(normalized)) return 'morning';
+  if (/\b(afternoon|midday|noon)\b/.test(normalized)) return 'afternoon';
+  if (/\b(evening|night)\b/.test(normalized)) return 'evening';
+  return 'unspecified';
+}
+
+/** Build a redacted plain-text acknowledgment receipt safe for clipboard copy or UI summaries. */
+export function buildAppointmentPlainTextReceipt(record: AppointmentIntakeRecord): string {
+  const period = classifyPreferredTimePeriod(record.summary.preferredTime);
+  const periodSuffix = period === 'unspecified' ? '' : ` (${period})`;
+  return [
+    'Oluwarotimi Specialist Clinic — Visit Request Summary (Unconfirmed)',
+    `Visitor: ${record.summary.visitorName}`,
+    `Contact: ${record.summary.maskedPhone}`,
+    `Preferred time: ${record.summary.preferredTime}${periodSuffix}`,
+    `Reason: ${record.summary.reasonSummary}`,
+    'Status: Pending clinic confirmation.',
+  ].join('\n');
 }
