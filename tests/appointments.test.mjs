@@ -6,7 +6,9 @@ import {
   buildAppointmentContactLinks,
   buildAppointmentIntakeRecord,
   buildAppointmentMailtoUrl,
+  buildAppointmentPlainTextReceipt,
   buildAppointmentWhatsAppUrl,
+  classifyPreferredTimePeriod,
   formatAppointmentEmailBody,
   formatAppointmentWhatsAppMessage,
   formatPhoneForTelHref,
@@ -216,4 +218,29 @@ test('normalizes Nigerian local and international phone numbers to E.164 and bui
 
   const invalid = buildAppointmentIntakeRecord({ ...details, name: ' ' });
   assert.equal(invalid.ok, false);
+});
+
+test('classifies preferred time periods and builds redacted plain-text receipts', () => {
+  assert.equal(classifyPreferredTimePeriod('Next Monday at 10 AM'), 'morning');
+  assert.equal(classifyPreferredTimePeriod('Tuesday 12:30 pm'), 'afternoon');
+  assert.equal(classifyPreferredTimePeriod('Wednesday 14:15'), 'afternoon');
+  assert.equal(classifyPreferredTimePeriod('Thursday 6:00 PM'), 'evening');
+  assert.equal(classifyPreferredTimePeriod('Friday 18:30'), 'evening');
+  assert.equal(classifyPreferredTimePeriod('Saturday morning'), 'morning');
+  assert.equal(classifyPreferredTimePeriod('Anytime midday'), 'afternoon');
+  assert.equal(classifyPreferredTimePeriod('Late evening'), 'evening');
+  assert.equal(classifyPreferredTimePeriod('Next week'), 'unspecified');
+
+  const built = buildAppointmentIntakeRecord({
+    ...details,
+    phone: '+234 803 410 6928',
+    preferredTime: 'Next Monday at 10 AM',
+  });
+  assert.equal(built.ok, true);
+  const receipt = buildAppointmentPlainTextReceipt(built.record);
+  assert.match(receipt, /Visit Request Summary \(Unconfirmed\)/);
+  assert.match(receipt, /Contact: \+234 •••• 6928/);
+  assert.match(receipt, /Preferred time: Next Monday at 10 AM \(morning\)/);
+  assert.doesNotMatch(receipt, /803 410 6928/);
+  assert.doesNotMatch(receipt, /preview@example\.com/);
 });
