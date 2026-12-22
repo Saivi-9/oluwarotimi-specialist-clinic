@@ -25,6 +25,13 @@ export type AppointmentContactLinks = {
 
 export type PreferredTimePeriod = 'morning' | 'afternoon' | 'evening' | 'unspecified';
 
+export type AppointmentTriageNote = {
+  period: PreferredTimePeriod;
+  isSundayRequest: boolean;
+  mentionedServices: string[];
+  advisory: string | null;
+};
+
 export type AppointmentIntakeRecord = {
   details: AppointmentDetails;
   summary: AppointmentConfirmationSummary;
@@ -278,4 +285,45 @@ export function buildAppointmentPlainTextReceipt(record: AppointmentIntakeRecord
     `Reason: ${record.summary.reasonSummary}`,
     'Status: Pending clinic confirmation.',
   ].join('\n');
+}
+
+const CLINIC_SERVICE_PATTERNS: ReadonlyArray<{ label: string; pattern: RegExp }> = [
+  { label: 'Cardiology consultation', pattern: /\b(consult(?:ation)?|cardiolog(?:ist|y)|review|check[\s-]?up)\b/i },
+  { label: 'Blood pressure & risk assessment', pattern: /\b(blood\s*pressure|bp|hypertension|risk\s*assessment)\b/i },
+  { label: 'ECG', pattern: /\b(ecg|ekg|electrocardiogram)\b/i },
+  { label: 'Echocardiogram', pattern: /\b(echo(?:cardiogram|cardiography)?)\b/i },
+  { label: 'Holter monitoring', pattern: /\bholter\b/i },
+  { label: 'Laboratory testing', pattern: /\b(lab(?:oratory)?|blood\s*test|lipid|cholesterol)\b/i },
+];
+
+/** Detect whether a free-text preferred time asks for Sunday when routine consultations are closed. */
+export function isSundayPreferredTime(preferredTime: string): boolean {
+  const normalized = preferredTime.trim().toLowerCase();
+  if (!normalized) return false;
+  return /\b(sunday|sun)\b/.test(normalized);
+}
+
+/** Identify clinic services or investigations mentioned in a visitor's reason text. */
+export function detectRequestedClinicServices(reason: string): string[] {
+  const normalized = reason.trim();
+  if (!normalized) return [];
+  return CLINIC_SERVICE_PATTERNS
+    .filter(({ pattern }) => pattern.test(normalized))
+    .map(({ label }) => label);
+}
+
+/** Derive non-diagnostic intake triage metadata and schedule advisories from visit details. */
+export function buildAppointmentTriageNote(
+  details: Pick<AppointmentDetails, 'preferredTime' | 'reason'>,
+): AppointmentTriageNote {
+  const period = classifyPreferredTimePeriod(details.preferredTime);
+  const isSundayRequest = isSundayPreferredTime(details.preferredTime);
+  return {
+    period,
+    isSundayRequest,
+    mentionedServices: detectRequestedClinicServices(details.reason),
+    advisory: isSundayRequest
+      ? 'No routine Sunday consultations; the clinic opens Monday–Saturday from 8:00 AM.'
+      : null,
+  };
 }

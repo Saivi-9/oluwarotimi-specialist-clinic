@@ -3,7 +3,12 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { ArrowRight, CheckCircle2, Mail, MessageCircle } from 'lucide-react';
 import { clinic } from '@/lib/clinic';
-import { validateAppointment } from '@/lib/appointment-validation';
+import {
+  buildAppointmentMailtoUrl,
+  buildAppointmentWhatsAppUrl,
+  isSundayPreferredTime,
+  validateAppointment,
+} from '@/lib/appointment-validation';
 
 type Status = 'idle' | 'sending' | 'sent' | 'draft' | 'error' | 'invalid';
 const emptyForm = { name: '', phone: '', email: '', reason: '', preferredTime: '', company: '' };
@@ -29,16 +34,16 @@ export default function AppointmentForm() {
     if (status === 'draft' || status === 'error' || status === 'sent' || status === 'invalid') resultRef.current?.focus();
   }, [status]);
 
-  const whatsappMessage = [
-    'Hello, I would like to request a routine clinic visit.',
-    `Name: ${fields.name.trim()}`,
-    `Phone: ${fields.phone.trim()}`,
-    fields.email.trim() ? `Email: ${fields.email.trim()}` : '',
-    `Reason: ${fields.reason.trim()}`,
-    `Preferred day/time (Akure): ${fields.preferredTime.trim()}`,
-    'Please contact me to confirm availability.',
-  ].filter(Boolean).join('\n');
-  const whatsappUrl = clinic.whatsapp + '?text=' + encodeURIComponent(whatsappMessage);
+  const trimmedDetails = {
+    name: fields.name.trim(),
+    phone: fields.phone.trim(),
+    email: fields.email.trim(),
+    reason: fields.reason.trim(),
+    preferredTime: fields.preferredTime.trim(),
+  };
+  const whatsappUrl = buildAppointmentWhatsAppUrl(trimmedDetails, clinic.whatsapp);
+  const mailtoUrl = buildAppointmentMailtoUrl(trimmedDetails, clinic.email);
+  const showsSundayNotice = isSundayPreferredTime(fields.preferredTime);
 
   function update(field: keyof typeof emptyForm, value: string) {
     setFields((previous) => ({ ...previous, [field]: value }));
@@ -100,6 +105,11 @@ export default function AppointmentForm() {
         <label htmlFor="request-preferred">Preferred day and time <span>(Akure time)</span></label>
         <input id="request-preferred" name="preferredTime" required minLength={3} maxLength={120} placeholder="For example, next Monday at 10 AM" aria-describedby="request-time-hint" value={fields.preferredTime} onChange={(event) => update('preferredTime', event.target.value)} data-testid="input-request-preferred" />
         <p id="request-time-hint" className="field-hint">Monday–Saturday, from 8 AM. The clinic will confirm availability.</p>
+        {showsSundayNotice && (
+          <p className="field-hint" role="note">
+            Note: There are no routine Sunday consultations; the team will confirm a Monday–Saturday time.
+          </p>
+        )}
         <div className="form-honeypot" aria-hidden="true"><label htmlFor="request-company">Company</label><input id="request-company" name="company" tabIndex={-1} autoComplete="off" value={fields.company} onChange={(event) => update('company', event.target.value)} /></div>
         <p id="request-privacy" className="form-privacy">Share only a brief reason, not medical records or sensitive details. {emailAvailable ? 'Submitting sends these details to the clinic through its email provider.' : 'Your details stay in this form until you choose “Open WhatsApp”. You will then need to send the message in WhatsApp.'}</p>
         <button type="submit" className="action action--primary form-submit" disabled={status === 'sending' || status === 'sent'} data-testid="button-submit-request">
@@ -109,7 +119,7 @@ export default function AppointmentForm() {
       </fieldset>
       {status === 'invalid' && <div className="form-result form-result--error" role="alert" ref={resultRef} tabIndex={-1}><h4>Please check your details</h4><p>{error}</p></div>}
       {(status === 'draft' || status === 'error' || status === 'sent') && <div className={'form-result form-result--' + status} ref={resultRef} tabIndex={-1} role="status" data-testid="request-result">
-        {status === 'sent' ? <><CheckCircle2 aria-hidden="true" /><h4>Your request has been sent.</h4><p>The clinic will contact you to confirm a suitable time. This is not yet a confirmed appointment.</p></> : <><h4>{status === 'error' ? 'Please use another contact option' : 'Your WhatsApp draft is ready'}</h4><p>{status === 'error' ? error : 'Nothing has been sent yet. Open WhatsApp, review your message and press Send there.'}</p><a href={whatsappUrl} target="_blank" rel="noreferrer" className="action action--outline" data-testid="link-whatsapp-draft">Open WhatsApp <MessageCircle aria-hidden="true" /></a><p className="small-copy">No WhatsApp? <a href={clinic.telephone}>Call {clinic.localPhone}</a>.</p></>}
+        {status === 'sent' ? <><CheckCircle2 aria-hidden="true" /><h4>Your request has been sent.</h4><p>The clinic will contact you to confirm a suitable time. This is not yet a confirmed appointment.</p></> : <><h4>{status === 'error' ? 'Please use another contact option' : 'Your WhatsApp draft is ready'}</h4><p>{status === 'error' ? error : 'Nothing has been sent yet. Open WhatsApp, review your message and press Send there.'}</p><a href={whatsappUrl} target="_blank" rel="noreferrer" className="action action--outline" data-testid="link-whatsapp-draft">Open WhatsApp <MessageCircle aria-hidden="true" /></a><p className="small-copy">No WhatsApp? <a href={clinic.telephone}>Call {clinic.localPhone}</a> or <a href={mailtoUrl}>use your email app</a>.</p></>}
       </div>}
     </form>
   );

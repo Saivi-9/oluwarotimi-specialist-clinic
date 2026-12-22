@@ -7,12 +7,15 @@ import {
   buildAppointmentIntakeRecord,
   buildAppointmentMailtoUrl,
   buildAppointmentPlainTextReceipt,
+  buildAppointmentTriageNote,
   buildAppointmentWhatsAppUrl,
   classifyPreferredTimePeriod,
+  detectRequestedClinicServices,
   formatAppointmentEmailBody,
   formatAppointmentWhatsAppMessage,
   formatPhoneForTelHref,
   hasOptionalEmail,
+  isSundayPreferredTime,
   maskPhoneForDisplay,
   normalizeNigerianPhoneToE164,
   summarizeVisitReason,
@@ -243,4 +246,45 @@ test('classifies preferred time periods and builds redacted plain-text receipts'
   assert.match(receipt, /Preferred time: Next Monday at 10 AM \(morning\)/);
   assert.doesNotMatch(receipt, /803 410 6928/);
   assert.doesNotMatch(receipt, /preview@example\.com/);
+});
+
+test('detects Sunday preferred times, requested clinic services, and builds triage notes', () => {
+  assert.equal(isSundayPreferredTime('Next Sunday at 10 AM'), true);
+  assert.equal(isSundayPreferredTime('Sun morning'), true);
+  assert.equal(isSundayPreferredTime('Sunny Monday morning'), false);
+  assert.equal(isSundayPreferredTime('  '), false);
+
+  assert.deepEqual(
+    detectRequestedClinicServices('Follow-up blood pressure checkup and ECG or echocardiogram'),
+    [
+      'Cardiology consultation',
+      'Blood pressure & risk assessment',
+      'ECG',
+      'Echocardiogram',
+    ],
+  );
+  assert.deepEqual(detectRequestedClinicServices('Holter and cholesterol lab test'), [
+    'Holter monitoring',
+    'Laboratory testing',
+  ]);
+  assert.deepEqual(detectRequestedClinicServices('General enquiry'), []);
+
+  const sundayNote = buildAppointmentTriageNote({
+    preferredTime: 'Sunday 2:00 PM',
+    reason: 'Routine ECG review',
+  });
+  assert.deepEqual(sundayNote, {
+    period: 'afternoon',
+    isSundayRequest: true,
+    mentionedServices: ['Cardiology consultation', 'ECG'],
+    advisory: 'No routine Sunday consultations; the clinic opens Monday–Saturday from 8:00 AM.',
+  });
+
+  const weekdayNote = buildAppointmentTriageNote({
+    preferredTime: 'Tuesday 9:30 AM',
+    reason: 'Blood pressure check',
+  });
+  assert.equal(weekdayNote.period, 'morning');
+  assert.equal(weekdayNote.isSundayRequest, false);
+  assert.equal(weekdayNote.advisory, null);
 });
