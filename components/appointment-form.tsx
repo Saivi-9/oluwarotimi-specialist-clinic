@@ -6,6 +6,7 @@ import { clinic } from '@/lib/clinic';
 import {
   buildAppointmentMailtoUrl,
   buildAppointmentWhatsAppUrl,
+  detectRequestedClinicServices,
   isSundayPreferredTime,
   validateAppointment,
 } from '@/lib/appointment-validation';
@@ -44,6 +45,7 @@ export default function AppointmentForm() {
   const whatsappUrl = buildAppointmentWhatsAppUrl(trimmedDetails, clinic.whatsapp);
   const mailtoUrl = buildAppointmentMailtoUrl(trimmedDetails, clinic.email);
   const showsSundayNotice = isSundayPreferredTime(fields.preferredTime);
+  const detectedServices = detectRequestedClinicServices(fields.reason);
 
   function update(field: keyof typeof emptyForm, value: string) {
     setFields((previous) => ({ ...previous, [field]: value }));
@@ -102,6 +104,11 @@ export default function AppointmentForm() {
         <input id="request-email" name="email" type="email" autoComplete="email" maxLength={254} value={fields.email} onChange={(event) => update('email', event.target.value)} />
         <label htmlFor="request-reason">Reason for your visit</label>
         <textarea id="request-reason" name="reason" rows={3} required minLength={3} maxLength={500} aria-describedby="request-privacy" placeholder="For example, a blood pressure review" value={fields.reason} onChange={(event) => update('reason', event.target.value)} data-testid="textarea-request-reason" />
+        {detectedServices.length > 0 && (
+          <p className="field-hint" role="status">
+            Relevant clinic services: {detectedServices.join(', ')}.
+          </p>
+        )}
         <label htmlFor="request-preferred">Preferred day and time <span>(Akure time)</span></label>
         <input id="request-preferred" name="preferredTime" required minLength={3} maxLength={120} placeholder="For example, next Monday at 10 AM" aria-describedby="request-time-hint" value={fields.preferredTime} onChange={(event) => update('preferredTime', event.target.value)} data-testid="input-request-preferred" />
         <p id="request-time-hint" className="field-hint">Monday–Saturday, from 8 AM. The clinic will confirm availability.</p>
