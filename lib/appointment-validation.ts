@@ -32,6 +32,13 @@ export type AppointmentTriageNote = {
   advisory: string | null;
 };
 
+export type AppointmentPrecheckSummary = {
+  triage: AppointmentTriageNote;
+  weekday: string | null;
+  detectedServiceCount: number;
+  hasActionableDetails: boolean;
+};
+
 export type AppointmentIntakeRecord = {
   details: AppointmentDetails;
   summary: AppointmentConfirmationSummary;
@@ -325,5 +332,42 @@ export function buildAppointmentTriageNote(
     advisory: isSundayRequest
       ? 'No routine Sunday consultations; the clinic opens Monday–Saturday from 8:00 AM.'
       : null,
+  };
+}
+
+const WEEKDAY_PATTERNS: ReadonlyArray<{ label: string; pattern: RegExp }> = [
+  { label: 'Monday', pattern: /\b(monday|mon)\b/i },
+  { label: 'Tuesday', pattern: /\b(tuesday|tue(?:s)?)\b/i },
+  { label: 'Wednesday', pattern: /\b(wednesday|wed)\b/i },
+  { label: 'Thursday', pattern: /\b(thursday|thu(?:rs)?)\b/i },
+  { label: 'Friday', pattern: /\b(friday|fri)\b/i },
+  { label: 'Saturday', pattern: /\b(saturday|sat)\b/i },
+  { label: 'Sunday', pattern: /\b(sunday|sun)\b/i },
+];
+
+/** Detect the first explicit weekday mentioned in a free-text preferred visit time. */
+export function detectAppointmentWeekday(preferredTime: string): string | null {
+  const normalized = preferredTime.trim();
+  if (!normalized) return null;
+  for (const { label, pattern } of WEEKDAY_PATTERNS) {
+    if (pattern.test(normalized)) return label;
+  }
+  return null;
+}
+
+/** Combine schedule triage, weekday extraction, and service detection for intake preview UI. */
+export function buildAppointmentPrecheckSummary(
+  details: Pick<AppointmentDetails, 'preferredTime' | 'reason'>,
+): AppointmentPrecheckSummary {
+  const triage = buildAppointmentTriageNote(details);
+  const weekday = detectAppointmentWeekday(details.preferredTime);
+  const detectedServiceCount = triage.mentionedServices.length;
+  const hasActionableDetails =
+    triage.period !== 'unspecified' || weekday !== null || detectedServiceCount > 0;
+  return {
+    triage,
+    weekday,
+    detectedServiceCount,
+    hasActionableDetails,
   };
 }

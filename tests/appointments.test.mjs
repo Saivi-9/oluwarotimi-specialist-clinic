@@ -7,9 +7,11 @@ import {
   buildAppointmentIntakeRecord,
   buildAppointmentMailtoUrl,
   buildAppointmentPlainTextReceipt,
+  buildAppointmentPrecheckSummary,
   buildAppointmentTriageNote,
   buildAppointmentWhatsAppUrl,
   classifyPreferredTimePeriod,
+  detectAppointmentWeekday,
   detectRequestedClinicServices,
   formatAppointmentEmailBody,
   formatAppointmentWhatsAppMessage,
@@ -287,4 +289,27 @@ test('detects Sunday preferred times, requested clinic services, and builds tria
   assert.equal(weekdayNote.period, 'morning');
   assert.equal(weekdayNote.isSundayRequest, false);
   assert.equal(weekdayNote.advisory, null);
+});
+
+test('detects appointment weekday and builds precheck summary metadata', () => {
+  assert.equal(detectAppointmentWeekday('Next Wed at 9:00 AM'), 'Wednesday');
+  assert.equal(detectAppointmentWeekday('Saturday morning'), 'Saturday');
+  assert.equal(detectAppointmentWeekday('Early next week'), null);
+
+  const summary = buildAppointmentPrecheckSummary({
+    preferredTime: 'Thursday at 11 AM',
+    reason: 'ECG and lipid blood test follow-up',
+  });
+  assert.equal(summary.weekday, 'Thursday');
+  assert.equal(summary.triage.period, 'morning');
+  assert.equal(summary.detectedServiceCount, 2);
+  assert.equal(summary.hasActionableDetails, true);
+
+  const sparse = buildAppointmentPrecheckSummary({
+    preferredTime: 'Soon',
+    reason: 'General check',
+  });
+  assert.equal(sparse.weekday, null);
+  assert.equal(sparse.detectedServiceCount, 0);
+  assert.equal(sparse.hasActionableDetails, false);
 });
