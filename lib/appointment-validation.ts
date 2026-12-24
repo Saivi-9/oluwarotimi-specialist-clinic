@@ -39,6 +39,13 @@ export type AppointmentPrecheckSummary = {
   hasActionableDetails: boolean;
 };
 
+export type AppointmentPrepChecklist = {
+  clinicOpen: boolean;
+  weekday: string | null;
+  period: PreferredTimePeriod;
+  preparationItems: string[];
+};
+
 export type AppointmentIntakeRecord = {
   details: AppointmentDetails;
   summary: AppointmentConfirmationSummary;
@@ -369,5 +376,38 @@ export function buildAppointmentPrecheckSummary(
     weekday,
     detectedServiceCount,
     hasActionableDetails,
+  };
+}
+
+/** Return false when the visitor explicitly requests Sunday (clinic operates Monday-Saturday). */
+export function isClinicOpenDay(preferredTime: string): boolean {
+  return !isSundayPreferredTime(preferredTime);
+}
+
+/** Build practical, non-diagnostic visit preparation reminders tailored to requested clinic services. */
+export function buildClinicVisitPrepChecklist(
+  details: Pick<AppointmentDetails, 'preferredTime' | 'reason'>,
+): AppointmentPrepChecklist {
+  const precheck = buildAppointmentPrecheckSummary(details);
+  const services = new Set(precheck.triage.mentionedServices);
+  const preparationItems: string[] = [
+    'Bring a list of your current medications and any recent test results.',
+  ];
+
+  if (services.has('Blood pressure & risk assessment') || services.has('Cardiology consultation')) {
+    preparationItems.push('Note any recent home blood pressure readings if you track them.');
+  }
+  if (services.has('ECG') || services.has('Echocardiogram') || services.has('Holter monitoring')) {
+    preparationItems.push('Wear comfortable two-piece clothing for chest electrode or ultrasound placement.');
+  }
+  if (services.has('Laboratory testing')) {
+    preparationItems.push('Ask the clinic desk when confirming whether fasting is needed for your blood test.');
+  }
+
+  return {
+    clinicOpen: !precheck.triage.isSundayRequest,
+    weekday: precheck.weekday,
+    period: precheck.triage.period,
+    preparationItems,
   };
 }
