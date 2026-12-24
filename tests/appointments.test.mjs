@@ -10,6 +10,7 @@ import {
   buildAppointmentPrecheckSummary,
   buildAppointmentTriageNote,
   buildAppointmentWhatsAppUrl,
+  buildClinicVisitPrepChecklist,
   classifyPreferredTimePeriod,
   detectAppointmentWeekday,
   detectRequestedClinicServices,
@@ -17,6 +18,7 @@ import {
   formatAppointmentWhatsAppMessage,
   formatPhoneForTelHref,
   hasOptionalEmail,
+  isClinicOpenDay,
   isSundayPreferredTime,
   maskPhoneForDisplay,
   normalizeNigerianPhoneToE164,
@@ -312,4 +314,25 @@ test('detects appointment weekday and builds precheck summary metadata', () => {
   assert.equal(sparse.weekday, null);
   assert.equal(sparse.detectedServiceCount, 0);
   assert.equal(sparse.hasActionableDetails, false);
+});
+
+test('evaluates clinic open days and builds tailored visit preparation checklists', () => {
+  assert.equal(isClinicOpenDay('Tuesday 9 AM'), true);
+  assert.equal(isClinicOpenDay('Sunday morning'), false);
+
+  const fullChecklist = buildClinicVisitPrepChecklist({
+    preferredTime: 'Friday at 10 AM',
+    reason: 'Blood pressure review, ECG, and cholesterol blood test',
+  });
+  assert.equal(fullChecklist.clinicOpen, true);
+  assert.equal(fullChecklist.weekday, 'Friday');
+  assert.equal(fullChecklist.period, 'morning');
+  assert.equal(fullChecklist.preparationItems.length, 4);
+
+  const sundayChecklist = buildClinicVisitPrepChecklist({
+    preferredTime: 'Sunday afternoon',
+    reason: 'General check',
+  });
+  assert.equal(sundayChecklist.clinicOpen, false);
+  assert.equal(sundayChecklist.preparationItems.length, 1);
 });
