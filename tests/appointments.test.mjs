@@ -14,6 +14,7 @@ import {
   classifyPreferredTimePeriod,
   detectAppointmentWeekday,
   detectRequestedClinicServices,
+  evaluateClinicHoursWindow,
   formatAppointmentEmailBody,
   formatAppointmentWhatsAppMessage,
   formatPhoneForTelHref,
@@ -335,4 +336,29 @@ test('evaluates clinic open days and builds tailored visit preparation checklist
   });
   assert.equal(sundayChecklist.clinicOpen, false);
   assert.equal(sundayChecklist.preparationItems.length, 1);
+});
+
+test('evaluates requested visit time against routine Monday-Saturday clinic hours window', () => {
+  const openMorning = evaluateClinicHoursWindow('Wednesday 10:30 AM');
+  assert.equal(openMorning.isOpenDay, true);
+  assert.equal(openMorning.isWithinClinicHours, true);
+  assert.equal(openMorning.parsedHour24, 10);
+  assert.equal(openMorning.windowLabel, 'open-hours');
+  assert.equal(openMorning.note, null);
+
+  const lateEvening = evaluateClinicHoursWindow('Thursday 20:00');
+  assert.equal(lateEvening.isOpenDay, true);
+  assert.equal(lateEvening.isWithinClinicHours, false);
+  assert.equal(lateEvening.parsedHour24, 20);
+  assert.equal(lateEvening.windowLabel, 'outside-hours');
+  assert.ok(lateEvening.note);
+
+  const sunday = evaluateClinicHoursWindow('Sunday 11:00 AM');
+  assert.equal(sunday.isOpenDay, false);
+  assert.equal(sunday.isWithinClinicHours, false);
+  assert.equal(sunday.windowLabel, 'closed-sunday');
+
+  const unscheduled = evaluateClinicHoursWindow('Next week morning');
+  assert.equal(unscheduled.windowLabel, 'unscheduled');
+  assert.equal(unscheduled.parsedHour24, null);
 });
