@@ -46,6 +46,14 @@ export type AppointmentPrepChecklist = {
   preparationItems: string[];
 };
 
+export type ClinicHoursStatus = {
+  isOpenDay: boolean;
+  isWithinClinicHours: boolean;
+  parsedHour24: number | null;
+  windowLabel: 'open-hours' | 'outside-hours' | 'closed-sunday' | 'unscheduled';
+  note: string | null;
+};
+
 export type AppointmentIntakeRecord = {
   details: AppointmentDetails;
   summary: AppointmentConfirmationSummary;
@@ -409,5 +417,62 @@ export function buildClinicVisitPrepChecklist(
     weekday: precheck.weekday,
     period: precheck.triage.period,
     preparationItems,
+  };
+}
+
+function extractRequestedHour24(preferredTime: string): number | null {
+  const normalized = preferredTime.trim().toLowerCase();
+  if (!normalized) return null;
+
+  const meridiemMatch = normalized.match(/\b(1[0-2]|0?[1-9])(?::([0-5]\d))?\s*(am|pm)\b/);
+  if (meridiemMatch) {
+    let hour = Number(meridiemMatch[1]);
+    const meridiem = meridiemMatch[3];
+    if (meridiem === 'am' && hour === 12) hour = 0;
+    if (meridiem === 'pm' && hour !== 12) hour += 12;
+    return hour;
+  }
+
+  const twentyFourMatch = normalized.match(/\b([01]?\d|2[0-3]):([0-5]\d)\b/);
+  if (twentyFourMatch) {
+    return Number(twentyFourMatch[1]);
+  }
+  return null;
+}
+
+/** Evaluate whether a requested visit time falls within routine Monday–Saturday (8:00 AM–6:00 PM WAT) clinic hours. */
+export function evaluateClinicHoursWindow(preferredTime: string): ClinicHoursStatus {
+  const isOpenDay = isClinicOpenDay(preferredTime);
+  const parsedHour24 = extractRequestedHour24(preferredTime);
+
+  if (!isOpenDay) {
+    return {
+      isOpenDay: false,
+      isWithinClinicHours: false,
+      parsedHour24,
+      windowLabel: 'closed-sunday',
+      note: 'Routine consultations are closed on Sundays; the clinic operates Monday–Saturday, 8:00 AM–6:00 PM WAT.',
+    };
+  }
+
+  if (parsedHour24 === null) {
+    return {
+      isOpenDay: true,
+      isWithinClinicHours: true,
+      parsedHour24: null,
+      windowLabel: 'unscheduled',
+      note: null,
+    };
+  }
+
+  const isWithinClinicHours = parsedHour24 >= 8 && parsedHour24 < 18;
+  return {
+    isOpenDay: true,
+    isWithinClinicHours,
+    parsedHour24,
+    windowLabel: isWithinClinicHours ? 'open-hours' : 'outside-hours',
+    note: isWithinClinicHours
+      ? null
+      : 'Requested time is outside routine clinic hours (8:00 AM–6:00 PM WAT, Monday–Saturday).',
   };
 }
