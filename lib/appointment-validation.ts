@@ -54,6 +54,13 @@ export type ClinicHoursStatus = {
   note: string | null;
 };
 
+export type ClinicCallbackRecommendation = {
+  priorityTier: 'priority-specialist-review' | 'next-open-morning' | 'standard-same-day';
+  recommendedCallbackWindow: string;
+  requiresNextOpenDayReschedule: boolean;
+  mentionedServiceCount: number;
+};
+
 export type AppointmentIntakeRecord = {
   details: AppointmentDetails;
   summary: AppointmentConfirmationSummary;
@@ -474,5 +481,38 @@ export function evaluateClinicHoursWindow(preferredTime: string): ClinicHoursSta
     note: isWithinClinicHours
       ? null
       : 'Requested time is outside routine clinic hours (8:00 AM–6:00 PM WAT, Monday–Saturday).',
+  };
+}
+
+/** Recommend an intake callback SLA window based on clinic hours and mentioned specialist services. */
+export function recommendClinicCallbackWindow(
+  details: Pick<AppointmentDetails, 'preferredTime' | 'reason'>,
+): ClinicCallbackRecommendation {
+  const hours = evaluateClinicHoursWindow(details.preferredTime);
+  const services = detectRequestedClinicServices(details.reason);
+
+  if (!hours.isOpenDay || !hours.isWithinClinicHours) {
+    return {
+      priorityTier: 'next-open-morning',
+      recommendedCallbackWindow: 'Next open clinic day (Monday–Saturday), 8:00 AM–10:00 AM WAT',
+      requiresNextOpenDayReschedule: true,
+      mentionedServiceCount: services.length,
+    };
+  }
+
+  if (services.length >= 2) {
+    return {
+      priorityTier: 'priority-specialist-review',
+      recommendedCallbackWindow: 'Within 2 clinic hours (8:00 AM–6:00 PM WAT) for multi-service coordination',
+      requiresNextOpenDayReschedule: false,
+      mentionedServiceCount: services.length,
+    };
+  }
+
+  return {
+    priorityTier: 'standard-same-day',
+    recommendedCallbackWindow: 'Same clinic day (8:00 AM–6:00 PM WAT)',
+    requiresNextOpenDayReschedule: false,
+    mentionedServiceCount: services.length,
   };
 }

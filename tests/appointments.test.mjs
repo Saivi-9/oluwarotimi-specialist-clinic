@@ -18,6 +18,7 @@ import {
   formatAppointmentEmailBody,
   formatAppointmentWhatsAppMessage,
   formatPhoneForTelHref,
+  recommendClinicCallbackWindow,
   hasOptionalEmail,
   isClinicOpenDay,
   isSundayPreferredTime,
@@ -361,4 +362,28 @@ test('evaluates requested visit time against routine Monday-Saturday clinic hour
   const unscheduled = evaluateClinicHoursWindow('Next week morning');
   assert.equal(unscheduled.windowLabel, 'unscheduled');
   assert.equal(unscheduled.parsedHour24, null);
+});
+
+test('recommends intake callback windows from clinic hours and requested services', () => {
+  const closedDay = recommendClinicCallbackWindow({
+    preferredTime: 'Sunday 10:00 AM',
+    reason: 'General consultation',
+  });
+  assert.equal(closedDay.priorityTier, 'next-open-morning');
+  assert.equal(closedDay.requiresNextOpenDayReschedule, true);
+
+  const multiService = recommendClinicCallbackWindow({
+    preferredTime: 'Tuesday 11:00 AM',
+    reason: 'Need neurology consultation and EEG laboratory check',
+  });
+  assert.equal(multiService.priorityTier, 'priority-specialist-review');
+  assert.equal(multiService.requiresNextOpenDayReschedule, false);
+  assert.ok(multiService.mentionedServiceCount >= 2);
+
+  const standard = recommendClinicCallbackWindow({
+    preferredTime: 'Wednesday 2:00 PM',
+    reason: 'Routine follow-up review',
+  });
+  assert.equal(standard.priorityTier, 'standard-same-day');
+  assert.equal(standard.requiresNextOpenDayReschedule, false);
 });
