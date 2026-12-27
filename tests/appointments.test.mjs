@@ -15,6 +15,7 @@ import {
   detectAppointmentWeekday,
   detectRequestedClinicServices,
   evaluateClinicHoursWindow,
+  evaluateAppointmentIntakeReadiness,
   formatAppointmentEmailBody,
   formatAppointmentWhatsAppMessage,
   formatPhoneForTelHref,
@@ -386,4 +387,31 @@ test('recommends intake callback windows from clinic hours and requested service
   });
   assert.equal(standard.priorityTier, 'standard-same-day');
   assert.equal(standard.requiresNextOpenDayReschedule, false);
+});
+
+test('scores appointment intake readiness and recommends dispatch channel', () => {
+  const full = evaluateAppointmentIntakeReadiness({
+    name: 'Adaeze Okafor',
+    phone: '+234 803 123 4567',
+    email: 'adaeze@example.com',
+    reason: 'Cardiology consultation and ECG',
+    preferredTime: 'Thursday 10:00 AM',
+  });
+  assert.equal(full.readinessScore, 100);
+  assert.equal(full.isReadyForDispatch, true);
+  assert.equal(full.recommendedChannel, 'whatsapp-and-email');
+  assert.deepEqual(full.missingFields, []);
+
+  const whatsappOnly = evaluateAppointmentIntakeReadiness({
+    name: 'Tunde Bello',
+    phone: '0803 123 4567',
+    reason: 'Blood pressure check',
+  });
+  assert.equal(whatsappOnly.isReadyForDispatch, true);
+  assert.equal(whatsappOnly.recommendedChannel, 'whatsapp-only');
+
+  const incomplete = evaluateAppointmentIntakeReadiness({ name: 'A' });
+  assert.equal(incomplete.isReadyForDispatch, false);
+  assert.equal(incomplete.recommendedChannel, 'incomplete');
+  assert.ok(incomplete.missingFields.includes('phone'));
 });

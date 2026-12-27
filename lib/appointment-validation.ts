@@ -61,6 +61,13 @@ export type ClinicCallbackRecommendation = {
   mentionedServiceCount: number;
 };
 
+export type AppointmentIntakeReadiness = {
+  readinessScore: number;
+  missingFields: Array<keyof AppointmentDetails>;
+  isReadyForDispatch: boolean;
+  recommendedChannel: 'whatsapp-and-email' | 'whatsapp-only' | 'incomplete';
+};
+
 export type AppointmentIntakeRecord = {
   details: AppointmentDetails;
   summary: AppointmentConfirmationSummary;
@@ -514,5 +521,81 @@ export function recommendClinicCallbackWindow(
     recommendedCallbackWindow: 'Same clinic day (8:00 AM–6:00 PM WAT)',
     requiresNextOpenDayReschedule: false,
     mentionedServiceCount: services.length,
+  };
+}
+
+/** Score form completeness and dispatch channel readiness before patient submission. */
+export function evaluateAppointmentIntakeReadiness(
+  details: Partial<AppointmentDetails>,
+): AppointmentIntakeReadiness {
+  const missingFields: Array<keyof AppointmentDetails> = [];
+  const name = (details.name ?? '').trim();
+  const phone = (details.phone ?? '').trim();
+  const email = (details.email ?? '').trim();
+  const reason = (details.reason ?? '').trim();
+  const preferredTime = (details.preferredTime ?? '').trim();
+
+  let score = 0;
+  if (name.length >= 2) {
+    score += 25;
+  } else {
+    missingFields.push('name');
+  }
+
+  const phoneDigits = phone.replace(/\D/g, '');
+  const phoneCheck = validateAppointment({
+    name: 'Clinic Visitor',
+    phone,
+    email: '',
+    reason: 'Routine review',
+    preferredTime: 'Monday 10:00 AM',
+  });
+  if (phone && phoneDigits.length >= 7 && phoneCheck.ok) {
+    score += 30;
+  } else {
+    missingFields.push('phone');
+  }
+
+  if (reason.length >= 5) {
+    score += 25;
+  } else {
+    missingFields.push('reason');
+  }
+
+  if (preferredTime.length >= 3) {
+    score += 10;
+  } else {
+    missingFields.push('preferredTime');
+  }
+
+  const emailCheck = email
+    ? validateAppointment({
+        name: 'Clinic Visitor',
+        phone: '+234 803 123 4567',
+        email,
+        reason: 'Routine review',
+        preferredTime: 'Monday 10:00 AM',
+      })
+    : null;
+  const hasValidEmail = Boolean(email && emailCheck?.ok);
+  if (hasValidEmail) {
+    score += 10;
+  }
+
+  const isReadyForDispatch =
+    !missingFields.includes('name') &&
+    !missingFields.includes('phone') &&
+    !missingFields.includes('reason');
+
+  let recommendedChannel: AppointmentIntakeReadiness['recommendedChannel'] = 'incomplete';
+  if (isReadyForDispatch) {
+    recommendedChannel = hasValidEmail ? 'whatsapp-and-email' : 'whatsapp-only';
+  }
+
+  return {
+    readinessScore: Math.min(100, score),
+    missingFields,
+    isReadyForDispatch,
+    recommendedChannel,
   };
 }
